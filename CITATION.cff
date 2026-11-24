@@ -1,0 +1,17 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below, and credit the data providers listed in README.md."
+title: "Celestial Atlas (Atlante Celeste): browse ~13,000 deep-sky objects with a colour photo each — offline"
+authors:
+  - family-names: Battistel
+    given-names: Edoardo
+version: "1.4"
+date-released: 2026-10-31
+license: BSD-3-Clause
+repository-code: "https://github.com/EDOKILLER/celestial-atlas"
+keywords:
+  - deep sky
+  - atlas
+  - NGC
+  - Messier
+  - Pan-STARRS
+  - DSS

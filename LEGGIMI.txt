@@ -1,0 +1,78 @@
+ATLANTE CELESTE 1.4 - gli oggetti del cielo profondo, con foto, senza Internet
+===========================================================================
+© 2026 Edoardo Battistel
+
+Sfoglia galassie, nebulose e ammassi con una foto a colori per ciascuno, scegli
+quelli che ti interessano e cercane i file FITS con calma con Ricerca archivi FITS.
+
+File di questa cartella
+-----------------------
+  atlante_celeste.py           il programma
+  openngc_compatto.csv         catalogo NGC/IC/Messier (OpenNGC di Mattia Verga)
+  OpenNGC_licenza_CC-BY-SA-4.0.txt  licenza del catalogo
+  crea_eseguibile_ubuntu.sh    crea l'eseguibile AtlanteCeleste per Ubuntu
+  crea_eseguibile_windows.bat  crea AtlanteCeleste.exe per Windows 11
+
+Creare l'eseguibile
+-------------------
+UBUNTU:   cd ~/Claude/Astropy/programma_atlante_celeste/versione_1.4
+          bash crea_eseguibile_ubuntu.sh
+WINDOWS:  installa Python da python.org ("Add python.exe to PATH"),
+          poi doppio clic su crea_eseguibile_windows.bat
+Alla fine: AUTOTEST (deve dire "AUTOTEST SUPERATO") e DIAGNOSTICA, che prova
+dalla tua rete i servizi delle foto e dei cataloghi (diagnostica.txt) e salva
+le foto di prova (prova_foto_*.jpg) nella cartella del programma.
+
+Primo avvio: creare il database (serve Internet solo qui)
+---------------------------------------------------------
+Menu Database:
+  1. Crea / aggiorna l'elenco degli oggetti   (qualche minuto)
+       - NGC, IC e Messier: circa 13.400 oggetti, già inclusi nel programma;
+       - Sharpless (nebulose a emissione), Barnard e Lynds LDN (nebulose oscure),
+         Lynds LBN (nebulose brillanti), van den Bergh (a riflessione):
+         scaricati da HEASARC (NASA) o, in alternativa, da VizieR.
+  2. Scarica le foto   (alcune ore, si può fermare e riprendere quando vuoi)
+       - foto a colori di 800 pixel: Pan-STARRS (STScI) per il cielo a nord
+         di -30° e oggetti fino a 21′, DSS2 a colori (NASA SkyView) per gli oggetti
+         più grandi e per il cielo australe; se nessuna delle due
+         risponde, DSS in bianco e nero (STScI). Colori e contrasto vengono
+         sistemati dal programma (nebulose rosse, fondo scuro);
+       - prima gli oggetti più importanti (Messier, con un nome, più luminosi);
+       - spazio: circa 2,5 GB. Le foto già scaricate restano.
+  "Prova i servizi in rete" dice quali fonti rispondono dalla tua rete.
+  "Controlla le foto scaricate" toglie le foto incomplete (con fasce bianche o
+  nere, scaricate con le versioni precedenti): poi "2. Scarica le foto" le
+  riscarica da una fonte che le mostra intere.
+Il database (oggetti.sqlite + cartella foto) sta nella cartella scelta con
+File -> Scegli la cartella del database (di base: <cartella dati di Ricerca
+archivi>/Atlante_celeste).
+
+Come si usa
+-----------
+  Cerca          nome, numero o nome comune: M 16, NGC 346, Eagle, Andromeda,
+                 anche nomi italiani (Nebulosa Aquila, Pilastri della Creazione)
+  Filtri         cataloghi, tipo (galassie, nebulose a emissione / riflessione /
+                 oscure, planetarie, resti di supernova, ammassi aperti /
+                 globulari, stelle...), costellazione, magnitudine massima,
+                 dimensione minima, solo con foto, solo quelli da cercare
+  Ordina per     importanza, nome, magnitudine, dimensione, ascensione retta
+  Miniature −/+  miniature più piccole o più grandi; pagine con ◀ ▶ o rotellina
+  Clic           scheda a destra: foto grande, nomi, tipo, costellazione,
+                 coordinate, dimensione, magnitudine, fonte della foto
+  Doppio clic    cerca subito i FITS dell'oggetto
+
+  ⭐ Aggiungi alla lista da cercare   lo mette da parte: in Ricerca archivi FITS
+                                      compare nella tendina "Da cercare"
+  🔍 Cerca i FITS ora                 apre Ricerca archivi FITS già compilato e
+                                      avvia la ricerca (se il programma non
+                                      viene trovato: Opzioni -> Programma
+                                      Ricerca archivi FITS)
+  📋 Coordinate   copia RA e Dec;  🌐 Wikipedia   apre la voce nel browser;
+  ↻ Foto          riscarica la foto dell'oggetto
+
+Testo: Ctrl + / Ctrl − / Ctrl 0 o menu Opzioni.
+Preferenze: ~/.atlante_celeste.json    Errori: ~/.atlante_celeste.log
+Lista condivisa: ~/.lista_da_cercare_fits.json
+
+Crediti: OpenNGC (M. Verga, CC BY-SA 4.0); VizieR (CDS, Strasburgo);
+Digitized Sky Survey (STScI/AURA) tramite NASA SkyView; Pan-STARRS1 (STScI).
