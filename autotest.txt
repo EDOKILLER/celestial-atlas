@@ -1,0 +1,19 @@
+AUTOTEST Atlante Celeste 1.0 - © 2026 Edoardo Battistel
+[ok] catalogo OpenNGC: 13372 oggetti, M 16 trovato
+[ok] costellazioni (M 16 nel Serpente, M 31 in Andromeda)
+[ok] lettura di un catalogo VizieR
+[ok] database SQLite creato (13372 oggetti)
+[ok] ricerca per codice: M16
+[ok] ricerca per nome comune: eagle
+[ok] ricerca per nome italiano: pilastri
+[ok] filtri tipo + costellazione: 2 planetarie nella Lira
+[ok] filtro magnitudine: 12 Messier fino a mag 5
+[ok] campo delle foto
+[ok] foto riconosciuta nel database
+[ok] lista 'da cercare' condivisa
+[ok] comando per Ricerca archivi FITS: /home/edo/.local/bin/RicercaArchiviFITS
+[ok] finestra: 13311 oggetti nella griglia
+[ok] scheda con foto
+[ok] togli dalla lista dalla scheda
+[ok] menu: File / Database / Opzioni / Informazioni
+AUTOTEST SUPERATO

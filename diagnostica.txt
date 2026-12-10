@@ -1,0 +1,13 @@
+DIAGNOSTICA Atlante Celeste - 2026-10-31 13:45
+[ok] DSS2 a colori (SkyView, NASA): 5 kB (3 s)
+[ok] Pan-STARRS a colori (STScI): 19 kB (4 s)
+[ok] DSS2 rosso, bianco e nero (STScI): 21 kB (2 s)
+[ERRORE] VizieR https://vizier.cfa.harvard.edu: TimeoutError The read operation timed out (30 s)
+[ERRORE] VizieR https://vizier.cds.unistra.fr: URLError <urlopen error timed out> (30 s)
+[ERRORE] VizieR https://vizier.nao.ac.jp: URLError <urlopen error timed out> (30 s)
+[ERRORE] VizieR https://vizier.iucaa.in: URLError <urlopen error timed out> (30 s)
+[ERRORE] VII/20 Sh2: https://vizier.cfa.harvard.edu: IncompleteRead; https://vizier.cds.unistra.fr: URLError; https://vizier.nao.ac.jp: URLError; https://vizier.iucaa.in: URLError (421 s)
+[ERRORE] VII/220A Barnard: https://vizier.cfa.harvard.edu: IncompleteRead; https://vizier.cds.unistra.fr: URLError; https://vizier.nao.ac.jp: URLError; https://vizier.iucaa.in: URLError (421 s)
+[ERRORE] VII/7A LDN: https://vizier.cfa.harvard.edu: IncompleteRead; https://vizier.cds.unistra.fr: URLError; https://vizier.nao.ac.jp: URLError; https://vizier.iucaa.in: URLError (421 s)
+[ERRORE] VII/9 LBN: https://vizier.cfa.harvard.edu: IncompleteRead; https://vizier.cds.unistra.fr: URLError; https://vizier.nao.ac.jp: URLError; https://vizier.iucaa.in: URLError (421 s)
+[ERRORE] VII/21 vdB: https://vizier.cfa.harvard.edu: IncompleteRead; https://vizier.cds.unistra.fr: URLError; https://vizier.nao.ac.jp: URLError; https://vizier.iucaa.in: URLError (421 s)
