@@ -1,10 +1,10 @@
-DIAGNOSTICA Atlante Celeste - 2026-10-31 15:54
-[ok] DSS2 a colori (SkyView, NASA): 96 kB, salvata in prova_foto_skyview.jpg (8 s)
+DIAGNOSTICA Atlante Celeste - 2026-10-31 16:04
 [ok] Pan-STARRS a colori (STScI): 112 kB, salvata in prova_foto_panstarrs.jpg (5 s)
-[ok] DSS2 rosso, bianco e nero (STScI): 172 kB, salvata in prova_foto_dss_stsci.jpg (2 s)
+[ERRORE] DSS2 a colori (SkyView, NASA): RuntimeError SkyView: una delle lastre DSS2 manca in questa zona (7 s)
+[ok] DSS2 rosso, bianco e nero (STScI): 201 kB, salvata in prova_foto_dss_stsci.jpg (2 s)
 [ok] HEASARC hiiregion: 313 oggetti, es. Sh2-4 dim 5.0′ (3 s)
 [ERRORE] HEASARC barnard: IndexError No table found in VOTABLE file. (2 s)
 [ok] HEASARC ldn: 1787 oggetti, es. LDN 1762 dim 10.3′ (3 s)
-[ok] HEASARC lbn: 1125 oggetti, es. LBN 1117 dim 80.0′ (4 s)
-[ERRORE] VizieR https://vizier.cfa.harvard.edu: TimeoutError The read operation timed out (20 s)
+[ok] HEASARC lbn: 1125 oggetti, es. LBN 1117 dim 80.0′ (3 s)
+[ERRORE] VizieR https://vizier.cfa.harvard.edu: TimeoutError The read operation timed out (21 s)
 [ERRORE] VizieR https://vizier.cds.unistra.fr: URLError <urlopen error timed out> (20 s)

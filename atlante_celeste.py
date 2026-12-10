@@ -48,7 +48,7 @@ from tkinter import ttk, filedialog, messagebox
 # CONFIGURAZIONE
 # =============================================================================
 NOME_PROGRAMMA = "Atlante Celeste"
-VERSIONE = "1.2"
+VERSIONE = "1.3"
 AUTORE = "Edoardo Battistel"
 COPYRIGHT = f"© 2026 {AUTORE}"
 FILE_CONFIG = Path.home() / ".atlante_celeste.json"
@@ -59,7 +59,7 @@ CARTELLA_FOTO = "foto"
 PIXEL_FOTO = 800
 DOWNLOAD_PARALLELI = 3
 TIMEOUT_FOTO = 90
-INTESTAZIONI_HTTP = {"User-Agent": "AtlanteCeleste/1.2 (programma di astronomia amatoriale)"}
+INTESTAZIONI_HTTP = {"User-Agent": "AtlanteCeleste/1.3 (programma di astronomia amatoriale)"}
 ZOOM_PREDEFINITO = 1.0 if sys.platform == "win32" else 1.4
 ZOOM_MIN, ZOOM_MAX, ZOOM_PASSO = 0.8, 2.6, 0.1
 LATI_MINIATURA = [130, 170, 220, 290, 380]       # px a zoom 1, scelti con "Miniature − / +"
@@ -555,13 +555,13 @@ def foto_skyview(ra, dec, campo, px):
     q = dict(base, Return="JPEG")
     dati = scarica(URL_SKYVIEW + "?" + urllib.parse.urlencode(q))
     if _e_jpeg(dati, px):
-        return dati
+        return colori_naturali_dss(dati)
     # variante: SkyView restituisce il nome dei file temporanei
     stem = scarica(URL_SKYVIEW + "?" + urllib.parse.urlencode(dict(base, Return="filename"))).decode().strip()
     if re.fullmatch(r"[\w\-]+", stem or ""):
         dati = scarica(URL_SKYVIEW_TEMP + stem + "_rgb.jpg")
         if _e_jpeg(dati, px):
-            return dati
+            return colori_naturali_dss(dati)
     raise RuntimeError("SkyView non ha restituito un'immagine")
 
 
@@ -591,6 +591,32 @@ def _normalizza(x, basso=1.0, alto=99.7):
     return np.clip((x - lo) / max(hi - lo, 1e-3), 0, 1)
 
 
+def _gamma_automatica(x, obiettivo=0.22):
+    """Scurisce le immagini 'slavate': porta la mediana (il fondo) verso 'obiettivo'."""
+    import numpy as np
+    m = float(np.median(x))
+    if 0.02 < m < 0.98 and m > obiettivo:
+        return x ** (math.log(obiettivo) / math.log(m))
+    return x
+
+
+def colori_naturali_dss(dati):
+    """SkyView mette DSS2 IR, Red, Blue in rosso, verde, blu: colori innaturali.
+    Rimescolati: rosso = Red (contiene H-alfa), verde = media Red/Blue, blu = Blue.
+    Se un canale è vuoto (lastra mancante) l'immagine viene scartata."""
+    import numpy as np
+    from PIL import Image
+    a = np.asarray(Image.open(io.BytesIO(dati)).convert("RGB"), dtype=np.float32) / 255
+    red, blue = a[..., 1], a[..., 2]
+    if float(red.std()) < 0.02 or float(blue.std()) < 0.02 or float(blue.mean()) < 0.02:
+        raise RuntimeError("SkyView: una delle lastre DSS2 manca in questa zona")
+    rgb = np.stack([_normalizza(red), _normalizza(0.5 * red + 0.5 * blue), _normalizza(blue)], -1)
+    rgb = _gamma_automatica(rgb)
+    buf = io.BytesIO()
+    Image.fromarray((rgb * 255 + 0.5).astype(np.uint8)).save(buf, "JPEG", quality=88)
+    return buf.getvalue()
+
+
 def colori_naturali_ps1(dati):
     """I filtri i, r, g di Pan-STARRS come rosso, verde, blu rendono verdi le
     nebulose (la riga H-alfa cade nel filtro r). Rimescolati: rosso = r,
@@ -614,17 +640,17 @@ def foto_dss_stsci(ra, dec, campo, px):
     dati = scarica(URL_DSS_STSCI + "?" + urllib.parse.urlencode(q))
     import numpy as np
     a = np.asarray(Image.open(io.BytesIO(dati)).convert("L"), dtype=np.float32)
-    x = _normalizza(a, 0.5, 99.8)
-    if np.median(x) > 0.45:            # immagini "slavate" (nebulose estese): fondo più scuro
-        x = x ** 2.0
+    x = _gamma_automatica(_normalizza(a, 0.5, 99.8))   # fondo scuro anche sulle nebulose estese
     img = Image.fromarray((x * 255 + 0.5).astype(np.uint8)).convert("RGB").resize((px, px), Image.LANCZOS)
     buf = io.BytesIO()
     img.save(buf, "JPEG", quality=88)
     return buf.getvalue()
 
 
-FONTI_FOTO = [("DSS2 a colori (SkyView, NASA)", foto_skyview),
-              ("Pan-STARRS a colori (STScI)", foto_panstarrs),
+# Pan-STARRS dà le foto migliori ma copre solo il cielo a nord di -30°;
+# più a sud si usa la DSS2 a colori di SkyView, e in ultimo la DSS in bianco e nero.
+FONTI_FOTO = [("Pan-STARRS a colori (STScI)", foto_panstarrs),
+              ("DSS2 a colori (SkyView, NASA)", foto_skyview),
               ("DSS2 rosso, bianco e nero (STScI)", foto_dss_stsci)]
 
 
