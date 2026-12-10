@@ -48,7 +48,7 @@ from tkinter import ttk, filedialog, messagebox
 # CONFIGURAZIONE
 # =============================================================================
 NOME_PROGRAMMA = "Atlante Celeste"
-VERSIONE = "1.1"
+VERSIONE = "1.2"
 AUTORE = "Edoardo Battistel"
 COPYRIGHT = f"© 2026 {AUTORE}"
 FILE_CONFIG = Path.home() / ".atlante_celeste.json"
@@ -59,7 +59,7 @@ CARTELLA_FOTO = "foto"
 PIXEL_FOTO = 800
 DOWNLOAD_PARALLELI = 3
 TIMEOUT_FOTO = 90
-INTESTAZIONI_HTTP = {"User-Agent": "AtlanteCeleste/1.1 (programma di astronomia amatoriale)"}
+INTESTAZIONI_HTTP = {"User-Agent": "AtlanteCeleste/1.2 (programma di astronomia amatoriale)"}
 ZOOM_PREDEFINITO = 1.0 if sys.platform == "win32" else 1.4
 ZOOM_MIN, ZOOM_MAX, ZOOM_PASSO = 0.8, 2.6, 0.1
 LATI_MINIATURA = [130, 170, 220, 290, 380]       # px a zoom 1, scelti con "Miniature − / +"
@@ -268,7 +268,9 @@ def leggi_tsv_vizier(testo):
             if set(riga.replace("\t", "").strip()) <= {"-"}:
                 stato = 2
             continue
-        righe.append({n: (campi[i].strip() if i < len(campi) else "") for i, n in enumerate(nomi)})
+        if len(campi) < len(nomi):          # riga troncata (trasferimento interrotto)
+            continue
+        righe.append({n: campi[i].strip() for i, n in enumerate(nomi)})
     return righe
 
 
@@ -313,13 +315,17 @@ def scarica_vizier(cat, log):
         return scarica_heasarc(cat), "HEASARC (NASA)"
     except Exception as e:
         errori.append(f"HEASARC: {type(e).__name__} {str(e)[:80]}")
-    q = {"-source": cat["vizier"], "-out.max": "unlimited", "-out.all": "", "-out.add": "_RAJ,_DEJ",
-         "-oc.form": "dec"}
+    q = {"-source": cat["vizier"], "-out.max": "20000", "-out": ",".join(cat["id"][:1] + cat["dim"][:1]),
+         "-out.add": "_RAJ,_DEJ", "-oc.form": "dec"}
     for m in MIRROR_VIZIER:
-        url = f"{m}/viz-bin/asu-tsv?" + urllib.parse.urlencode(q)
         try:
-            testo = scarica(url, 120).decode("utf-8", "replace")
-            righe = leggi_tsv_vizier(testo)
+            righe = []
+            for qq in (q, dict(q, **{"-out": None, "-out.all": ""})):
+                qq = {k: v for k, v in qq.items() if v is not None}
+                url = f"{m}/viz-bin/asu-tsv?" + urllib.parse.urlencode(qq)
+                righe = leggi_tsv_vizier(scarica(url, 120, parziale_ok=True).decode("utf-8", "replace"))
+                if righe:
+                    break
             if righe:
                 return righe, m
             errori.append(f"{m}: risposta vuota")
@@ -507,10 +513,16 @@ def filtra(oggetti, testo="", cataloghi=None, gruppi=None, costellazione="", mag
 # =============================================================================
 # FOTO (DSS2 a colori da SkyView; riserve: Pan-STARRS e DSS dello STScI)
 # =============================================================================
-def scarica(url, timeout=TIMEOUT_FOTO):
+def scarica(url, timeout=TIMEOUT_FOTO, parziale_ok=False):
+    import http.client
     req = urllib.request.Request(url, headers=INTESTAZIONI_HTTP)
     with urllib.request.urlopen(req, timeout=timeout) as f:
-        return f.read()
+        try:
+            return f.read()
+        except http.client.IncompleteRead as e:     # il server ha chiuso prima della fine
+            if parziale_ok and e.partial:
+                return e.partial
+            raise
 
 
 def campo_foto(o):
@@ -521,30 +533,34 @@ def campo_foto(o):
     return round(min(3.0, max(0.08, d * 1.6 / 60)), 4)
 
 
-def _e_jpeg(dati):
-    """Vero se è un JPEG con un'immagine vera (non vuota né quasi uniforme)."""
+def _e_jpeg(dati, px=None):
+    """Vero se è un JPEG con un'immagine vera: delle dimensioni chieste (SkyView,
+    quando non ha dati, manda un'immagine piccola con una scritta) e non uniforme."""
     if dati[:2] != b"\xff\xd8" or len(dati) < 3000:
         return False
     try:
         from PIL import Image, ImageStat
-        st = ImageStat.Stat(Image.open(io.BytesIO(dati)).convert("RGB"))
+        im = Image.open(io.BytesIO(dati))
+        if px and min(im.size) < px * 0.9:
+            return False
+        st = ImageStat.Stat(im.convert("RGB"))
         return max(st.stddev) > 4 and max(st.mean) > 3
     except Exception:
         return False
 
 
 def foto_skyview(ra, dec, campo, px):
-    base = {"Position": f"{ra:.5f},{dec:.5f}", "Survey": "dss2ir,dss2r,dss2b", "RGB": "1",
+    base = {"Position": f"{ra:.5f},{dec:.5f}", "Survey": "DSS2 IR,DSS2 Red,DSS2 Blue", "RGB": "1",
             "Pixels": str(px), "Size": f"{campo:.4f}", "Scaling": "Log"}
     q = dict(base, Return="JPEG")
     dati = scarica(URL_SKYVIEW + "?" + urllib.parse.urlencode(q))
-    if _e_jpeg(dati):
+    if _e_jpeg(dati, px):
         return dati
     # variante: SkyView restituisce il nome dei file temporanei
     stem = scarica(URL_SKYVIEW + "?" + urllib.parse.urlencode(dict(base, Return="filename"))).decode().strip()
     if re.fullmatch(r"[\w\-]+", stem or ""):
         dati = scarica(URL_SKYVIEW_TEMP + stem + "_rgb.jpg")
-        if _e_jpeg(dati):
+        if _e_jpeg(dati, px):
             return dati
     raise RuntimeError("SkyView non ha restituito un'immagine")
 
@@ -564,9 +580,30 @@ def foto_panstarrs(ra, dec, campo, px):
     q = {"red": nomi["i"], "green": nomi["r"], "blue": nomi["g"], "ra": ra, "dec": dec, "size": lato,
          "output_size": px, "format": "jpg", "autoscale": "99.5"}
     dati = scarica(URL_PS1_TAGLIO + "?" + urllib.parse.urlencode(q))
-    if not _e_jpeg(dati):
+    if not _e_jpeg(dati, px):
         raise RuntimeError("Pan-STARRS non ha restituito un'immagine")
-    return dati
+    return colori_naturali_ps1(dati)
+
+
+def _normalizza(x, basso=1.0, alto=99.7):
+    import numpy as np
+    lo, hi = np.percentile(x, [basso, alto])
+    return np.clip((x - lo) / max(hi - lo, 1e-3), 0, 1)
+
+
+def colori_naturali_ps1(dati):
+    """I filtri i, r, g di Pan-STARRS come rosso, verde, blu rendono verdi le
+    nebulose (la riga H-alfa cade nel filtro r). Rimescolati: rosso = r,
+    verde = 0,6 g + 0,25 r, blu = g, ogni canale normalizzato: colori simili
+    alle foto a colori classiche (nebulose rosse, stelle bianche e azzurre)."""
+    import numpy as np
+    from PIL import Image
+    a = np.asarray(Image.open(io.BytesIO(dati)).convert("RGB"), dtype=np.float32) / 255
+    r, g = a[..., 1], a[..., 2]
+    rgb = np.stack([_normalizza(r), _normalizza(0.6 * g + 0.25 * r), _normalizza(g)], -1) ** 0.85
+    buf = io.BytesIO()
+    Image.fromarray((rgb * 255 + 0.5).astype(np.uint8)).save(buf, "JPEG", quality=88)
+    return buf.getvalue()
 
 
 def foto_dss_stsci(ra, dec, campo, px):
@@ -575,7 +612,12 @@ def foto_dss_stsci(ra, dec, campo, px):
     q = {"v": "poss2ukstu_red", "r": f"{ra:.5f}", "d": f"{dec:.5f}", "e": "J2000", "h": f"{arcmin:.2f}",
          "w": f"{arcmin:.2f}", "f": "gif", "c": "none", "fov": "NONE", "v3": ""}
     dati = scarica(URL_DSS_STSCI + "?" + urllib.parse.urlencode(q))
-    img = Image.open(io.BytesIO(dati)).convert("RGB").resize((px, px), Image.LANCZOS)
+    import numpy as np
+    a = np.asarray(Image.open(io.BytesIO(dati)).convert("L"), dtype=np.float32)
+    x = _normalizza(a, 0.5, 99.8)
+    if np.median(x) > 0.45:            # immagini "slavate" (nebulose estese): fondo più scuro
+        x = x ** 2.0
+    img = Image.fromarray((x * 255 + 0.5).astype(np.uint8)).convert("RGB").resize((px, px), Image.LANCZOS)
     buf = io.BytesIO()
     img.save(buf, "JPEG", quality=88)
     return buf.getvalue()
