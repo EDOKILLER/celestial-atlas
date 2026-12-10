@@ -48,7 +48,7 @@ from tkinter import ttk, filedialog, messagebox
 # CONFIGURAZIONE
 # =============================================================================
 NOME_PROGRAMMA = "Atlante Celeste"
-VERSIONE = "1.0"
+VERSIONE = "1.1"
 AUTORE = "Edoardo Battistel"
 COPYRIGHT = f"© 2026 {AUTORE}"
 FILE_CONFIG = Path.home() / ".atlante_celeste.json"
@@ -59,7 +59,7 @@ CARTELLA_FOTO = "foto"
 PIXEL_FOTO = 800
 DOWNLOAD_PARALLELI = 3
 TIMEOUT_FOTO = 90
-INTESTAZIONI_HTTP = {"User-Agent": "AtlanteCeleste/1.0 (programma di astronomia amatoriale)"}
+INTESTAZIONI_HTTP = {"User-Agent": "AtlanteCeleste/1.1 (programma di astronomia amatoriale)"}
 ZOOM_PREDEFINITO = 1.0 if sys.platform == "win32" else 1.4
 ZOOM_MIN, ZOOM_MAX, ZOOM_PASSO = 0.8, 2.6, 0.1
 LATI_MINIATURA = [130, 170, 220, 290, 380]       # px a zoom 1, scelti con "Miniature − / +"
@@ -71,20 +71,20 @@ URL_PS1_NOMI = "https://ps1images.stsci.edu/cgi-bin/ps1filenames.py"
 URL_PS1_TAGLIO = "https://ps1images.stsci.edu/cgi-bin/fitscut.cgi"
 URL_DSS_STSCI = "https://archive.stsci.edu/cgi-bin/dss_search"
 
-# Copie (mirror) di VizieR: il CDS di Strasburgo non sempre risponde
-MIRROR_VIZIER = ["https://vizier.cfa.harvard.edu", "https://vizier.cds.unistra.fr",
-                 "https://vizier.nao.ac.jp", "https://vizier.iucaa.in"]
+# Cataloghi aggiuntivi: prima HEASARC (NASA, servizio TAP), poi le copie di VizieR
+URL_HEASARC_TAP = "https://heasarc.gsfc.nasa.gov/xamin/vo/tap/sync"
+MIRROR_VIZIER = ["https://vizier.cfa.harvard.edu", "https://vizier.cds.unistra.fr"]
 
 # Cataloghi aggiuntivi da VizieR (se raggiungibili)
 CATALOGHI_EXTRA = [
     dict(sigla="Sh2", vizier="VII/20", nome="Sh2-{}", tipo="HII", id=["Sh2"], dim=["Diam"], fattore=1.0,
-         descr="Sharpless: regioni HII (nebulose a emissione)"),
+         heasarc="hiiregion", h_dim="diameter", descr="Sharpless: regioni HII (nebulose a emissione)"),
     dict(sigla="Barnard", vizier="VII/220A", nome="Barnard {}", tipo="DrkN", id=["Barn"], dim=["Diam"], fattore=1.0,
-         descr="Barnard: nebulose oscure"),
+         heasarc="barnard", h_dim="diameter", descr="Barnard: nebulose oscure"),
     dict(sigla="LDN", vizier="VII/7A", nome="LDN {}", tipo="DrkN", id=["LDN"], dim=["Area"], area=True,
-         descr="Lynds: nebulose oscure"),
+         heasarc="ldn", h_dim="cloud_area", descr="Lynds: nebulose oscure"),
     dict(sigla="LBN", vizier="VII/9", nome="LBN {}", tipo="Neb", id=["LBN"], dim=["Diam1", "Diam"], fattore=1.0,
-         descr="Lynds: nebulose brillanti"),
+         heasarc="lbn", h_dim="large_dimension", descr="Lynds: nebulose brillanti"),
     dict(sigla="vdB", vizier="VII/21", nome="vdB {}", tipo="RfN", id=["VdB", "vdB"], dim=["BRadMax", "Rad"], fattore=2.0,
          descr="van den Bergh: nebulose a riflessione"),
 ]
@@ -272,11 +272,49 @@ def leggi_tsv_vizier(testo):
     return righe
 
 
+def scarica_heasarc(cat):
+    """Catalogo dal servizio TAP di HEASARC (NASA): restituisce righe con
+    nome, ra, dec e dimensione nelle chiavi usate da oggetti_da_vizier."""
+    if not cat.get("heasarc"):
+        raise RuntimeError("non presente in HEASARC")
+    from astropy.io.votable import parse_single_table
+    q = {"REQUEST": "doQuery", "LANG": "ADQL", "MAXREC": "200000",
+         "QUERY": f"SELECT name, ra, dec, {cat['h_dim']} FROM {cat['heasarc']}"}
+    dati = scarica(URL_HEASARC_TAP + "?" + urllib.parse.urlencode(q), 180)
+    t = parse_single_table(io.BytesIO(dati)).to_table()
+    col = {c.lower(): c for c in t.colnames}
+    righe = []
+    for r in t:
+        try:
+            nome = str(r[col["name"]]).strip()
+            ra, dec = float(r[col["ra"]]), float(r[col["dec"]])
+        except (KeyError, TypeError, ValueError):
+            continue
+        num = re.findall(r"\d+[A-Za-z]?", nome)
+        if not num or not math.isfinite(ra) or not math.isfinite(dec):
+            continue
+        d = {"_RAJ2000": str(ra), "_DEJ2000": str(dec), cat["id"][0]: num[-1].lstrip("0") or "0"}
+        try:
+            v = float(r[col[cat["h_dim"]]])
+            if math.isfinite(v):
+                d[cat["dim"][0]] = str(v)
+        except (KeyError, TypeError, ValueError):
+            pass
+        righe.append(d)
+    if not righe:
+        raise RuntimeError("risposta vuota")
+    return righe
+
+
 def scarica_vizier(cat, log):
     """Un catalogo aggiuntivo da VizieR, provando le copie una dopo l'altra."""
+    errori = []
+    try:
+        return scarica_heasarc(cat), "HEASARC (NASA)"
+    except Exception as e:
+        errori.append(f"HEASARC: {type(e).__name__} {str(e)[:80]}")
     q = {"-source": cat["vizier"], "-out.max": "unlimited", "-out.all": "", "-out.add": "_RAJ,_DEJ",
          "-oc.form": "dec"}
-    errori = []
     for m in MIRROR_VIZIER:
         url = f"{m}/viz-bin/asu-tsv?" + urllib.parse.urlencode(q)
         try:
@@ -484,7 +522,15 @@ def campo_foto(o):
 
 
 def _e_jpeg(dati):
-    return dati[:2] == b"\xff\xd8" and len(dati) > 4000
+    """Vero se è un JPEG con un'immagine vera (non vuota né quasi uniforme)."""
+    if dati[:2] != b"\xff\xd8" or len(dati) < 3000:
+        return False
+    try:
+        from PIL import Image, ImageStat
+        st = ImageStat.Stat(Image.open(io.BytesIO(dati)).convert("RGB"))
+        return max(st.stddev) > 4 and max(st.mean) > 3
+    except Exception:
+        return False
 
 
 def foto_skyview(ra, dec, campo, px):
@@ -1347,15 +1393,31 @@ def prova_servizi():
     for nome, f in FONTI_FOTO:
         t0 = time.time()
         try:
-            dati = f(o["ra"], o["dec"], 0.2, 300)
-            out.append(f"[ok] {nome}: {len(dati) // 1024} kB ({time.time() - t0:.0f} s)")
+            dati = f(o["ra"], o["dec"], 0.2, PIXEL_FOTO)
+            prova = Path.cwd() / f"prova_foto_{f.__name__.replace('foto_', '')}.jpg"
+            try:
+                prova.write_bytes(dati)
+            except OSError:
+                pass
+            out.append(f"[ok] {nome}: {len(dati) // 1024} kB, salvata in {prova.name} ({time.time() - t0:.0f} s)")
         except Exception as e:
             out.append(f"[ERRORE] {nome}: {type(e).__name__} {str(e)[:100]} ({time.time() - t0:.0f} s)")
+    for cat in CATALOGHI_EXTRA:
+        if not cat.get("heasarc"):
+            continue
+        t0 = time.time()
+        try:
+            righe = scarica_heasarc(cat)
+            ex = oggetti_da_vizier(cat, righe)
+            out.append(f"[ok] HEASARC {cat['heasarc']}: {len(ex)} oggetti, es. {ex[0]['nome']} "
+                       f"dim {ex[0]['dimensione'] and round(ex[0]['dimensione'], 1)}′ ({time.time() - t0:.0f} s)")
+        except Exception as e:
+            out.append(f"[ERRORE] HEASARC {cat['heasarc']}: {type(e).__name__} {str(e)[:100]} ({time.time() - t0:.0f} s)")
     for m in MIRROR_VIZIER:
         t0 = time.time()
         try:
             q = {"-source": "VII/20", "-out.max": "3", "-out.all": "", "-out.add": "_RAJ,_DEJ", "-oc.form": "dec"}
-            righe = leggi_tsv_vizier(scarica(f"{m}/viz-bin/asu-tsv?" + urllib.parse.urlencode(q), 30).decode("utf-8", "replace"))
+            righe = leggi_tsv_vizier(scarica(f"{m}/viz-bin/asu-tsv?" + urllib.parse.urlencode(q), 20).decode("utf-8", "replace"))
             out.append(f"[ok] VizieR {m}: {len(righe)} righe di prova, colonne {list(righe[0])[:6] if righe else []} "
                        f"({time.time() - t0:.0f} s)")
         except Exception as e:
@@ -1447,15 +1509,6 @@ def diagnostica():
     print(f"DIAGNOSTICA {NOME_PROGRAMMA} - {datetime.now():%Y-%m-%d %H:%M}")
     for r in prova_servizi():
         print(r, flush=True)
-    for cat in CATALOGHI_EXTRA:
-        t0 = time.time()
-        try:
-            righe, m = scarica_vizier(cat, print)
-            ex = oggetti_da_vizier(cat, righe)
-            print(f"[ok] {cat['vizier']} {cat['sigla']}: {len(ex)} oggetti da {m}; esempio {ex[0]['nome'] if ex else '-'} "
-                  f"dim {ex[0]['dimensione'] if ex else '-'} ({time.time() - t0:.0f} s); colonne {list(righe[0])[:8]}")
-        except Exception as e:
-            print(f"[ERRORE] {cat['vizier']} {cat['sigla']}: {str(e)[:200]} ({time.time() - t0:.0f} s)")
     return 0
 
 

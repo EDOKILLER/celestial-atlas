@@ -1,4 +1,4 @@
-ATLANTE CELESTE 1.0 - gli oggetti del cielo profondo, con foto, senza Internet
+ATLANTE CELESTE 1.1 - gli oggetti del cielo profondo, con foto, senza Internet
 ===========================================================================
 © 2026 Edoardo Battistel
 
@@ -15,12 +15,13 @@ File di questa cartella
 
 Creare l'eseguibile
 -------------------
-UBUNTU:   cd ~/Claude/Astropy/programma_atlante_celeste/versione_1.0
+UBUNTU:   cd ~/Claude/Astropy/programma_atlante_celeste/versione_1.1
           bash crea_eseguibile_ubuntu.sh
 WINDOWS:  installa Python da python.org ("Add python.exe to PATH"),
           poi doppio clic su crea_eseguibile_windows.bat
 Alla fine: AUTOTEST (deve dire "AUTOTEST SUPERATO") e DIAGNOSTICA, che prova
-dalla tua rete i servizi delle foto e le copie di VizieR (diagnostica.txt).
+dalla tua rete i servizi delle foto e dei cataloghi (diagnostica.txt) e salva
+le foto di prova (prova_foto_*.jpg) nella cartella del programma.
 
 Primo avvio: creare il database (serve Internet solo qui)
 ---------------------------------------------------------
@@ -29,7 +30,7 @@ Menu Database:
        - NGC, IC e Messier: circa 13.400 oggetti, già inclusi nel programma;
        - Sharpless (nebulose a emissione), Barnard e Lynds LDN (nebulose oscure),
          Lynds LBN (nebulose brillanti), van den Bergh (a riflessione):
-         scaricati da VizieR (copia di Harvard o altre) se la rete li raggiunge.
+         scaricati da HEASARC (NASA) o, in alternativa, da VizieR.
   2. Scarica le foto   (alcune ore, si può fermare e riprendere quando vuoi)
        - foto a colori DSS2 di 800 pixel (servizio NASA SkyView); se non
          risponde: Pan-STARRS a colori (STScI), poi DSS in bianco e nero (STScI);
