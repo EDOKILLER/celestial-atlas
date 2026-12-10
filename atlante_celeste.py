@@ -48,7 +48,7 @@ from tkinter import ttk, filedialog, messagebox
 # CONFIGURAZIONE
 # =============================================================================
 NOME_PROGRAMMA = "Atlante Celeste"
-VERSIONE = "1.3"
+VERSIONE = "1.4"
 AUTORE = "Edoardo Battistel"
 COPYRIGHT = f"© 2026 {AUTORE}"
 FILE_CONFIG = Path.home() / ".atlante_celeste.json"
@@ -59,7 +59,7 @@ CARTELLA_FOTO = "foto"
 PIXEL_FOTO = 800
 DOWNLOAD_PARALLELI = 3
 TIMEOUT_FOTO = 90
-INTESTAZIONI_HTTP = {"User-Agent": "AtlanteCeleste/1.3 (programma di astronomia amatoriale)"}
+INTESTAZIONI_HTTP = {"User-Agent": "AtlanteCeleste/1.4 (programma di astronomia amatoriale)"}
 ZOOM_PREDEFINITO = 1.0 if sys.platform == "win32" else 1.4
 ZOOM_MIN, ZOOM_MAX, ZOOM_PASSO = 0.8, 2.6, 0.1
 LATI_MINIATURA = [130, 170, 220, 290, 380]       # px a zoom 1, scelti con "Miniature − / +"
@@ -565,9 +565,14 @@ def foto_skyview(ra, dec, campo, px):
     raise RuntimeError("SkyView non ha restituito un'immagine")
 
 
+CAMPO_MAX_PS1 = 0.35     # gradi: una cella Pan-STARRS è di circa 0,4°, oltre l'immagine verrebbe tagliata
+
+
 def foto_panstarrs(ra, dec, campo, px):
     if dec < -30:
         raise RuntimeError("Pan-STARRS non copre il cielo sotto -30°")
+    if campo > CAMPO_MAX_PS1:
+        raise RuntimeError("oggetto troppo grande per una cella Pan-STARRS")
     t = scarica(URL_PS1_NOMI + "?" + urllib.parse.urlencode({"ra": ra, "dec": dec, "filters": "gri"}), 40).decode()
     righe = [r.split() for r in t.strip().splitlines()]
     if len(righe) < 2:
@@ -582,7 +587,22 @@ def foto_panstarrs(ra, dec, campo, px):
     dati = scarica(URL_PS1_TAGLIO + "?" + urllib.parse.urlencode(q))
     if not _e_jpeg(dati, px):
         raise RuntimeError("Pan-STARRS non ha restituito un'immagine")
+    if zone_vuote(dati):
+        raise RuntimeError("l'oggetto è sul bordo di una cella Pan-STARRS (immagine incompleta)")
     return colori_naturali_ps1(dati)
+
+
+def zone_vuote(dati, soglia=0.02):
+    """Vero se l'immagine ha fasce intere bianche o nere (parte del campo senza
+    dati, per esempio fuori dal bordo di una cella Pan-STARRS)."""
+    import numpy as np
+    from PIL import Image
+    a = np.asarray(Image.open(io.BytesIO(dati) if isinstance(dati, bytes) else dati).convert("RGB"), dtype=np.uint8)
+    bianco, nero = a.min(-1) >= 250, a.max(-1) <= 5
+    for m in (bianco, nero):
+        if (m.mean(1) > 0.9).mean() > soglia or (m.mean(0) > 0.9).mean() > soglia:
+            return True
+    return False
 
 
 def _normalizza(x, basso=1.0, alto=99.7):
@@ -600,6 +620,20 @@ def _gamma_automatica(x, obiettivo=0.22):
     return x
 
 
+def bilancia_neutro(rgb, k=8.0):
+    """Ogni canale: nero alla mediana (il fondo diventa grigio scuro neutro, senza
+    dominanti di colore), bianco al 99,8° percentile, poi stretching asinh che
+    rende visibili le parti deboli senza bruciare quelle brillanti."""
+    import numpy as np
+    out = np.empty_like(rgb)
+    for c in range(3):
+        ch = rgb[..., c]
+        m, h = np.median(ch), np.percentile(ch, 99.8)
+        y = np.clip((ch - m) / max(h - m, 1e-3), 0, 1)
+        out[..., c] = np.arcsinh(y * k) / np.arcsinh(k)
+    return np.clip(out * 0.94 + 0.04, 0, 1)
+
+
 def colori_naturali_dss(dati):
     """SkyView mette DSS2 IR, Red, Blue in rosso, verde, blu: colori innaturali.
     Rimescolati: rosso = Red (contiene H-alfa), verde = media Red/Blue, blu = Blue.
@@ -610,8 +644,7 @@ def colori_naturali_dss(dati):
     red, blue = a[..., 1], a[..., 2]
     if float(red.std()) < 0.02 or float(blue.std()) < 0.02 or float(blue.mean()) < 0.02:
         raise RuntimeError("SkyView: una delle lastre DSS2 manca in questa zona")
-    rgb = np.stack([_normalizza(red), _normalizza(0.5 * red + 0.5 * blue), _normalizza(blue)], -1)
-    rgb = _gamma_automatica(rgb)
+    rgb = bilancia_neutro(np.stack([red, 0.5 * red + 0.5 * blue, blue], -1))
     buf = io.BytesIO()
     Image.fromarray((rgb * 255 + 0.5).astype(np.uint8)).save(buf, "JPEG", quality=88)
     return buf.getvalue()
@@ -626,7 +659,7 @@ def colori_naturali_ps1(dati):
     from PIL import Image
     a = np.asarray(Image.open(io.BytesIO(dati)).convert("RGB"), dtype=np.float32) / 255
     r, g = a[..., 1], a[..., 2]
-    rgb = np.stack([_normalizza(r), _normalizza(0.6 * g + 0.25 * r), _normalizza(g)], -1) ** 0.85
+    rgb = bilancia_neutro(np.stack([r, 0.6 * g + 0.25 * r, g], -1))
     buf = io.BytesIO()
     Image.fromarray((rgb * 255 + 0.5).astype(np.uint8)).save(buf, "JPEG", quality=88)
     return buf.getvalue()
@@ -652,6 +685,25 @@ def foto_dss_stsci(ra, dec, campo, px):
 FONTI_FOTO = [("Pan-STARRS a colori (STScI)", foto_panstarrs),
               ("DSS2 a colori (SkyView, NASA)", foto_skyview),
               ("DSS2 rosso, bianco e nero (STScI)", foto_dss_stsci)]
+
+
+def foto_difettose(cartella, progresso=None, ferma=None):
+    """Foto già scaricate con fasce vuote (oggetto sul bordo di una cella
+    Pan-STARRS, versioni fino alla 1.3): restituisce gli id da riscaricare."""
+    cf = Path(cartella) / CARTELLA_FOTO
+    nomi = sorted(x for x in os.listdir(cf) if x.endswith(".jpg")) if cf.is_dir() else []
+    difettose = []
+    for i, n in enumerate(nomi):
+        if ferma is not None and ferma.is_set():
+            break
+        try:
+            if zone_vuote(cf / n):
+                difettose.append(n[:-4])
+        except Exception:
+            difettose.append(n[:-4])
+        if progresso and (i % 50 == 0 or i == len(nomi) - 1):
+            progresso(i + 1, len(nomi))
+    return difettose
 
 
 def scarica_foto(o, cartella, px=PIXEL_FOTO):
@@ -837,6 +889,7 @@ class App(tk.Tk):
         m.add_command(label="1. Crea / aggiorna l'elenco degli oggetti", command=self._crea_db)
         m.add_command(label="2. Scarica le foto (riprende da dove si era fermato)", command=self._scarica_foto)
         m.add_command(label="Ferma il download delle foto", command=self._ferma)
+        m.add_command(label="Controlla le foto scaricate (toglie quelle incomplete)", command=self._controlla_foto)
         m.add_separator()
         m.add_command(label="Prova i servizi in rete", command=self._prova_rete)
         mb.add_cascade(label="Database", menu=m)
@@ -1366,6 +1419,25 @@ class App(tk.Tk):
             self.coda.put(("fine_foto", fatte))
         threading.Thread(target=lavoro, daemon=True).start()
 
+    def _controlla_foto(self):
+        if self.scaricando or self.occupato:
+            messagebox.showinfo("Controllo", "Aspetta che finisca il download in corso (o fermalo).")
+            return
+        self.occupato = True
+        self.prog.configure(mode="determinate", value=0)
+
+        def lavoro():
+            dif = foto_difettose(self.cartella, lambda k, t: self.coda.put(("controllo", (k, t))))
+            for ident in dif:
+                try:
+                    (self.cartella / CARTELLA_FOTO / f"{ident}.jpg").unlink()
+                    segna_foto(self.cartella, ident, None, None)
+                except (OSError, sqlite3.Error):
+                    pass
+            self.coda.put(("controllo_fatto", dif))
+        self.lbl_stato.configure(text="Controllo delle foto scaricate...")
+        threading.Thread(target=lavoro, daemon=True).start()
+
     def _ferma(self):
         if self.scaricando:
             self.ferma.set()
@@ -1414,6 +1486,19 @@ class App(tk.Tk):
                             if o is self.selezionato:
                                 self._mostra_scheda()
                             break
+                elif tipo == "controllo":
+                    k, t = d
+                    self.prog.configure(value=1000 * k / max(t, 1))
+                    self.lbl_stato.configure(text=f"Controllo delle foto: {k}/{t}")
+                elif tipo == "controllo_fatto":
+                    self.occupato = False
+                    self.prog.configure(value=0)
+                    self.cache.clear()
+                    self._carica()
+                    messagebox.showinfo("Controllo delle foto",
+                                        f"Foto incomplete trovate e tolte: {len(d)}.\n\n"
+                                        + ("Ora usa Database → 2. Scarica le foto: verranno riscaricate "
+                                           "da una fonte che le mostra intere." if d else "Tutte le foto sono a posto."))
                 elif tipo == "errore_foto":
                     self._errori_foto = getattr(self, "_errori_foto", 0) + 1
                 elif tipo == "progresso":

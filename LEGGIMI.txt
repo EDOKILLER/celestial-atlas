@@ -1,4 +1,4 @@
-ATLANTE CELESTE 1.3 - gli oggetti del cielo profondo, con foto, senza Internet
+ATLANTE CELESTE 1.4 - gli oggetti del cielo profondo, con foto, senza Internet
 ===========================================================================
 © 2026 Edoardo Battistel
 
@@ -15,7 +15,7 @@ File di questa cartella
 
 Creare l'eseguibile
 -------------------
-UBUNTU:   cd ~/Claude/Astropy/programma_atlante_celeste/versione_1.3
+UBUNTU:   cd ~/Claude/Astropy/programma_atlante_celeste/versione_1.4
           bash crea_eseguibile_ubuntu.sh
 WINDOWS:  installa Python da python.org ("Add python.exe to PATH"),
           poi doppio clic su crea_eseguibile_windows.bat
@@ -33,12 +33,16 @@ Menu Database:
          scaricati da HEASARC (NASA) o, in alternativa, da VizieR.
   2. Scarica le foto   (alcune ore, si può fermare e riprendere quando vuoi)
        - foto a colori di 800 pixel: Pan-STARRS (STScI) per il cielo a nord
-         di -30°, DSS2 a colori (NASA SkyView) più a sud; se nessuna delle due
+         di -30° e oggetti fino a 21′, DSS2 a colori (NASA SkyView) per gli oggetti
+         più grandi e per il cielo australe; se nessuna delle due
          risponde, DSS in bianco e nero (STScI). Colori e contrasto vengono
          sistemati dal programma (nebulose rosse, fondo scuro);
        - prima gli oggetti più importanti (Messier, con un nome, più luminosi);
        - spazio: circa 2,5 GB. Le foto già scaricate restano.
   "Prova i servizi in rete" dice quali fonti rispondono dalla tua rete.
+  "Controlla le foto scaricate" toglie le foto incomplete (con fasce bianche o
+  nere, scaricate con le versioni precedenti): poi "2. Scarica le foto" le
+  riscarica da una fonte che le mostra intere.
 Il database (oggetti.sqlite + cartella foto) sta nella cartella scelta con
 File -> Scegli la cartella del database (di base: <cartella dati di Ricerca
 archivi>/Atlante_celeste).

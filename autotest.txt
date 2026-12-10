@@ -1,4 +1,4 @@
-AUTOTEST Atlante Celeste 1.3 - © 2026 Edoardo Battistel
+AUTOTEST Atlante Celeste 1.4 - © 2026 Edoardo Battistel
 [ok] catalogo OpenNGC: 13372 oggetti, M 16 trovato
 [ok] costellazioni (M 16 nel Serpente, M 31 in Andromeda)
 [ok] lettura di un catalogo VizieR
